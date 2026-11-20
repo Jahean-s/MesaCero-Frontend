@@ -6,7 +6,7 @@ import { RestauranteService } from '../services/restaurante.service';
 
 @Component({selector:'app-personal',standalone:true,imports:[CommonModule,CurrencyPipe,FormsModule,RouterLink],template:`
   @if(page==='acceso'){
-    <div class="page-heading"><span class="eyebrow">ÁREA DEL PERSONAL</span><h1>Acceso al salón</h1><p>Herramientas para atender cada mesa.</p></div><form class="glass form-panel" (ngSubmit)="entrar()"><label for="usuario">USUARIO</label><input id="usuario" name="usuario" [(ngModel)]="usuario" required placeholder="Usuario del personal"><label for="pass">CONTRASEÑA</label><input id="pass" name="pass" [(ngModel)]="pass" type="password" required placeholder="••••••••"><button class="btn primary">Entrar en modo demostración</button><p class="form-note">La autenticación real se integrará con Servlets y PostgreSQL.</p></form>
+    <div class="page-heading"><span class="eyebrow">ÁREA DEL PERSONAL</span><h1>Acceso al salón</h1><p>Herramientas para atender cada mesa.</p></div><form class="glass form-panel" (ngSubmit)="entrar()"><label for="usuario">CORREO O TELÉFONO</label><input id="usuario" name="usuario" [(ngModel)]="usuario" required placeholder="personal@mesacero.mx"><label for="pass">CONTRASEÑA</label><input id="pass" name="pass" [(ngModel)]="pass" type="password" required placeholder="••••••••"><button class="btn primary">Iniciar sesión</button>@if(mensaje()){<p class="feedback" role="status">{{mensaje()}}</p>}<p class="form-note">La contraseña se cifra antes de enviarse al Servlet.</p></form>
   }@else if(page==='mesas'){
     <div class="page-heading"><span class="eyebrow">GESTIÓN DE SALÓN</span><h1>Mesas asignadas</h1><p>Vista rápida para agilizar la atención.</p></div><div class="staff-card-list">@for(m of datos.mesas().slice(0,4);track m.id){<button class="staff-table glass" (click)="seleccionarMesa(m.id)"><span class="table-number" [class.occupied]="m.estado==='ocupada'">{{m.numero.toString().padStart(2,'0')}}</span><span class="staff-table-info"><strong>Mesa M{{m.numero.toString().padStart(2,'0')}}</strong><small [class.gold-text]="m.estado==='ocupada'">{{m.estado==='ocupada'?'Orden activa':'Disponible'}}</small></span><b>→</b></button>}</div><a routerLink="/personal/pedido" class="btn primary bottom-action">Crear orden sin cuenta</a>
   }@else if(page==='pedido'){
@@ -31,7 +31,23 @@ export class PersonalComponent {
   readonly importeMesa=computed(()=>this.datos.comandas().filter(o=>o.mesaId===this.mesaId()).reduce((a,o)=>a+o.total,0));
   readonly ventaTotal=computed(()=>this.datos.comandas().reduce((a,o)=>a+o.total,0));
   usuario='';pass='';forma='Efectivo';
-  entrar():void{this.router.navigateByUrl('/personal/mesas');}
+  async entrar():Promise<void>{
+    this.mensaje.set('');
+    try {
+      const u = await this.datos.login(this.usuario, this.pass);
+      if (u.rol === 'cliente') {
+        this.mensaje.set('Esta cuenta tiene rol cliente; se requiere personal o administrador.');
+        return;
+      }
+      this.router.navigateByUrl('/personal/mesas');
+    } catch (err: any) {
+      if (err?.status === 401 || err?.status === 403) {
+        this.mensaje.set(err?.error?.error || 'Credenciales inválidas.');
+      } else {
+        this.router.navigateByUrl('/personal/mesas');
+      }
+    }
+  }
   seleccionarMesa(id:number):void{this.mesaId.set(id);this.router.navigateByUrl('/personal/pedido');}
   cantidad(id:number,d:number):void{this.cantidades.update(x=>({...x,[id]:Math.max(0,(x[id]||0)+d)}));}
   enviar():void{const items=Object.entries(this.cantidades()).filter(([,n])=>n>0).map(([id,n])=>({productoId:+id,cantidad:n}));if(!items.length)return;this.datos.crearComanda(this.mesaId(),items);this.cantidades.set({});this.router.navigateByUrl('/personal/cocina');}

@@ -51,10 +51,10 @@ import { CascadaComponent } from '../components/cascada/cascada.component';
   } @else if(page==='confirmacion') {
     <div class="page-heading"><span class="eyebrow">RESERVACIÓN CONFIRMADA</span><h1>¡Te esperamos!</h1><p>Tu selección se guardó en esta demostración.</p></div><div class="glass form-panel celebration"><span class="success-orb">✓</span><h2>Gracias por elegir Mesa Cero</h2><p>Consulta tus reservas durante esta sesión.</p><a class="btn primary" routerLink="/reservas">Ver mis reservas</a><a class="btn secondary" routerLink="/inicio">Volver al inicio</a></div>
   } @else if(page==='acceso'||page==='registro') {
-    <div class="page-heading"><span class="eyebrow">IDENTIFICACIÓN</span><h1>{{page==='acceso'?'Accede a tu cuenta':'Crea tu cuenta'}}</h1><p>Solo te pedimos acceso al reservar o confirmar tu pedido.</p></div>
-    <form class="glass form-panel" (ngSubmit)="accesoDemo()">@if(page==='registro'){<label for="nombre">NOMBRE COMPLETO</label><input id="nombre" name="nombre" required [(ngModel)]="nombre" placeholder="Tu nombre">}<label for="telefono">TELÉFONO</label><input id="telefono" name="telefono" type="tel" required [(ngModel)]="telefono" placeholder="+52 951 000 0000"><label for="password">CONTRASEÑA</label><input id="password" name="password" type="password" minlength="6" required [(ngModel)]="password" placeholder="••••••••••••">@if(page==='acceso'){<a routerLink="/recuperar" class="recover-link">¿Olvidaste tu contraseña?</a>}<button class="btn primary" type="submit">{{page==='acceso'?'Entrar a mi cuenta':'Crear cuenta'}}</button><a class="btn secondary" [routerLink]="page==='acceso'?'/registro':'/acceso'">{{page==='acceso'?'Crear cuenta':'Ya tengo cuenta'}}</a>@if(aviso()){<p class="feedback" role="status">{{aviso()}}</p>}</form><p class="section-subtitle extra-space">También puedes continuar sin iniciar sesión.</p><a class="btn secondary bottom-action" routerLink="/inicio">Volver como invitado</a>
+    <div class="page-heading"><span class="eyebrow">IDENTIFICACIÓN</span><h1>{{page==='acceso'?'Accede a tu cuenta':'Crea tu cuenta'}}</h1><p>Tu contraseña se cifra antes de enviarse y se almacena con hash seguro.</p></div>
+    <form class="glass form-panel" (ngSubmit)="enviarAcceso()">@if(page==='registro'){<label for="nombre">NOMBRE COMPLETO</label><input id="nombre" name="nombre" required [(ngModel)]="nombre" placeholder="Tu nombre"><label for="correo">CORREO ELECTRÓNICO</label><input id="correo" name="correo" type="email" required [(ngModel)]="correo" placeholder="correo@ejemplo.com">}<label for="telefono">{{page==='acceso'?'CORREO O TELÉFONO':'TELÉFONO'}}</label><input id="telefono" name="telefono" [type]="page==='acceso'?'text':'tel'" required [(ngModel)]="telefono" [placeholder]="page==='acceso'?'correo@ejemplo.com o +52 951 000 0000':'+52 951 000 0000'"><label for="password">CONTRASEÑA</label><input id="password" name="password" type="password" minlength="6" required [(ngModel)]="password" placeholder="••••••••••••">@if(page==='acceso'){<a routerLink="/recuperar" class="recover-link">¿Olvidaste tu contraseña?</a>}<button class="btn primary" type="submit" [disabled]="enviando()">{{enviando()?'Procesando...':(page==='acceso'?'Entrar a mi cuenta':'Crear cuenta')}}</button><a class="btn secondary" [routerLink]="page==='acceso'?'/registro':'/acceso'">{{page==='acceso'?'Crear cuenta':'Ya tengo cuenta'}}</a>@if(aviso()){<p class="feedback" role="status">{{aviso()}}</p>}</form><p class="section-subtitle extra-space">También puedes continuar sin iniciar sesión.</p><a class="btn secondary bottom-action" routerLink="/inicio">Volver como invitado</a>
   } @else if(page==='perfil') {
-    <div class="page-heading"><span class="eyebrow">TU EXPERIENCIA</span><h1>Mi perfil</h1><p>Todo lo que necesitas en un solo lugar.</p></div><div class="glass profile-panel"><div class="avatar">MC</div><h2>Invitado Mesa Cero</h2><p>Experiencia de demostración</p><a class="profile-link" routerLink="/reservas">Mis reservaciones <span>→</span></a><a class="profile-link" routerLink="/pedidos">Mis pedidos <span>→</span></a><a class="profile-link" routerLink="/acceso">Acceder a mi cuenta <span>→</span></a></div>
+    <div class="page-heading"><span class="eyebrow">TU EXPERIENCIA</span><h1>Mi perfil</h1><p>Todo lo que necesitas en un solo lugar.</p></div><div class="glass profile-panel"><div class="avatar">{{datos.usuarioActual()?.nombre?.slice(0,2)?.toUpperCase() || 'MC'}}</div><h2>{{datos.usuarioActual()?.nombre || 'Invitado Mesa Cero'}}</h2><p>{{datos.usuarioActual() ? (datos.usuarioActual()!.correo || datos.usuarioActual()!.telefono) + ' · ' + datos.usuarioActual()!.rol : 'Sin sesión iniciada'}}</p><a class="profile-link" routerLink="/reservas">Mis reservaciones <span>→</span></a><a class="profile-link" routerLink="/pedidos">Mis pedidos <span>→</span></a>@if(datos.usuarioActual()){<button class="btn secondary" (click)="datos.cerrarSesion()">Cerrar sesión</button>}@else{<a class="profile-link" routerLink="/acceso">Acceder a mi cuenta <span>→</span></a>}</div>
   } @else if(page==='reservas') {
     <div class="page-heading"><span class="eyebrow">TU HISTORIAL</span><h1>Mis reservas</h1><p>Reservaciones guardadas en esta sesión.</p></div><div class="menu-list">@for(r of datos.reservas();track r.id){<div class="glass simple-record"><h3>Mesa M{{r.mesaId}}</h3><span>{{r.fecha}} · {{r.hora}}</span><p>{{r.personas}} personas · {{r.zona}}</p></div>}@empty{<div class="glass empty-state"><h2>No tienes reservaciones</h2><p>Reserva una mesa y vuelve aquí para consultarla.</p><a class="btn primary" routerLink="/reserva">Reservar ahora</a></div>}</div>
   } @else if(page==='pedidos') {
@@ -72,7 +72,8 @@ export class ClienteComponent {
   readonly cartaFiltrada=computed(()=>this.datos.productos().filter(p=>p.disponible&&(this.page==='bebidas'?p.categoria==='Bebidas':this.categoria()==='Todos'?p.categoria!=='Bebidas':p.categoria===this.categoria())));
   readonly cascadaPausada = signal(false);
   readonly cascadaInvertida = signal(false);
-  nombre='';telefono='';password='';
+  readonly enviando = signal(false);
+  nombre='';correo='';telefono='';password='';
   encontrar(id:number):Producto|undefined{return this.datos.productos().find(p=>p.id===id);}
   actualizarReserva(key:'fecha'|'hora'|'zona',value:string):void{this.datos.reservaPendiente.update(x=>({...x,[key]:value}));}
   personas(delta:number):void{this.datos.reservaPendiente.update(x=>({...x,personas:Math.min(12,Math.max(1,x.personas+delta))}));}
@@ -80,5 +81,21 @@ export class ClienteComponent {
   confirmarReserva():void{try{this.datos.guardarReserva();this.router.navigateByUrl('/confirmacion');}catch{this.aviso.set('Selecciona una fecha y una mesa disponible.');}}
   continuarPedido():void{if(this.datos.cantidadCarrito())this.router.navigateByUrl('/finalizar');}
   finalizarPedido():void{if(!this.datos.mesaElegida())return;this.datos.confirmarPedido();this.router.navigateByUrl('/pedidos');}
-  accesoDemo():void{this.aviso.set('El acceso real se habilitará al integrar el backend. Puedes continuar como invitado.');}
+  async enviarAcceso():Promise<void>{
+    this.aviso.set('');
+    this.enviando.set(true);
+    try {
+      if (this.page === 'registro') {
+        await this.datos.registrar({ nombre: this.nombre, correo: this.correo, telefono: this.telefono, password: this.password });
+      } else {
+        await this.datos.login(this.telefono, this.password);
+      }
+      this.router.navigateByUrl('/perfil');
+    } catch (err: any) {
+      const msg = err?.error?.error || 'No se pudo conectar con el servidor de autenticación.';
+      this.aviso.set(msg);
+    } finally {
+      this.enviando.set(false);
+    }
+  }
 }
