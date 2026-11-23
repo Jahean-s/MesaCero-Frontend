@@ -32,6 +32,18 @@ export class CryptoService {
     }
   }
 
+  /**
+   * Campo de contraseña listo para enviar: { encryptedPassword }. Si el navegador no puede cifrar
+   * (por ejemplo, página abierta por HTTP fuera de localhost) lanza un error en vez de mandar la contraseña en claro.
+   */
+  async campoPassword(plainPassword: string): Promise<{ encryptedPassword: string }> {
+    const encryptedPassword = await this.encryptPassword(plainPassword);
+    if (!encryptedPassword) {
+      throw new Error('Tu navegador no pudo cifrar la contraseña. Abre la aplicación con HTTPS o desde localhost.');
+    }
+    return { encryptedPassword };
+  }
+
   private async getPublicKey(): Promise<CryptoKey> {
     if (this.cachedKey) return this.cachedKey;
     const res = await firstValueFrom(this.http.get<PublicKeyResponse>('/api/auth/public-key'));
