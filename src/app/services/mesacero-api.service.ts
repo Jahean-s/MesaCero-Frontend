@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Mesa, Producto } from '../models/restaurant.models';
+import { API_BASE_URL } from '../config/api.config';
 
 interface ReservaNueva {
   mesaId: number;
@@ -19,7 +20,7 @@ interface ReservaCreada { id: number; estado: string; mensaje: string; }
 @Injectable({ providedIn: 'root' })
 export class MesaCeroApiService {
   private readonly http = inject(HttpClient);
-  private readonly base = '/api';
+  private readonly base = API_BASE_URL;
 
   obtenerCatalogo(): Observable<Producto[]> {
     return this.http.get<Producto[]>(`${this.base}/catalogo`);

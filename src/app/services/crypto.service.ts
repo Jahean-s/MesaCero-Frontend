@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { API_BASE_URL } from '../config/api.config';
 
 interface PublicKeyResponse {
   algorithm: string;
@@ -34,7 +35,7 @@ export class CryptoService {
 
   private async getPublicKey(): Promise<CryptoKey> {
     if (this.cachedKey) return this.cachedKey;
-    const res = await firstValueFrom(this.http.get<PublicKeyResponse>('/api/auth/public-key'));
+    const res = await firstValueFrom(this.http.get<PublicKeyResponse>(`${API_BASE_URL}/auth/public-key`));
     const binary = this.base64ToArrayBuffer(res.publicKey);
     this.cachedKey = await window.crypto.subtle.importKey(
       'spki',

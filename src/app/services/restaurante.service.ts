@@ -4,7 +4,9 @@ import { firstValueFrom } from 'rxjs';
 import { Comanda, EstadoMesa, Mesa, Producto, Reserva, ItemComanda, UsuarioSesion } from '../models/restaurant.models';
 import { CryptoService } from './crypto.service';
 
-const API = '/api';
+import { API_BASE_URL } from '../config/api.config';
+
+const API = API_BASE_URL;
 
 interface AuthResponse {
   token: string;
