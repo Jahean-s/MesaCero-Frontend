@@ -32,13 +32,16 @@ import { destinoRol, errorMensaje } from '../services/validation';
  <section class="glass admin-table"><h2>Mis cortes registrados</h2>@for(c of misCortes();track c.turno_id){<div class="simple-record"><strong>#{{c.turno_id}} · {{c.estado}}</strong><p>Esperado: {{c.efectivo_esperado|currency:'MXN'}} · Diferencia: {{c.diferencia===null?'Pendiente':(c.diferencia|currency:'MXN')}}</p></div>}@empty{<p>Sin cortes registrados.</p>}</section>
  }
 }
-@if(error()){<app-alerta [mensaje]="error()" tipo="error" (cerrado)="error.set('')"/>}
-@if(mensaje()){<app-alerta [mensaje]="mensaje()" tipo="exito" (cerrado)="mensaje.set('')"/>}
+@if(confirmacionPendiente();as c){<app-alerta [mensaje]="c.texto" tipo="confirmar" (cerrado)="confirmacionPendiente.set(null)" (confirmado)="confirmarAccion()"/>}
+@else if(error()){<app-alerta [mensaje]="error()" tipo="error" (cerrado)="error.set('')"/>}
+@else if(mensaje()){<app-alerta [mensaje]="mensaje()" tipo="exito" (cerrado)="mensaje.set('')"/>}
 `})
 export class PersonalComponent{
  readonly page=inject(ActivatedRoute).snapshot.data['page'] as string;
  readonly datos=inject(RestauranteService);private router=inject(Router);
  readonly mesaId=signal(this.datos.mesaElegida()??0);readonly cantidades=signal<Record<number,number>>({});
+ readonly confirmacionPendiente=signal<{texto:string;accion:()=>void}|null>(null);
+ confirmarAccion(){const c=this.confirmacionPendiente();this.confirmacionPendiente.set(null);c?.accion();}
  readonly ocupado=signal(false);readonly error=signal('');readonly mensaje=signal('');
  readonly totalCantidad=computed(()=>Object.values(this.cantidades()).reduce((a,b)=>a+b,0));
  readonly total=computed(()=>this.datos.productos().reduce((a,p)=>a+p.precio*(this.cantidades()[p.id]||0),0));
@@ -58,7 +61,7 @@ export class PersonalComponent{
  detalles(id:number){return this.datos.detalles().filter(d=>d.pedido_id===id);}
  siguiente(e:string){return ({pendiente:'en_preparacion',en_preparacion:'listo',listo:'entregado',entregado:'completado'} as Record<string,string>)[e];}
  avanzar(id:number,e:string){void this.ejecutar(()=>this.datos.estadoPedido(id,e),'Estado registrado.');}
- cobrar(){if(!window.confirm('¿Confirmas que el pago fue recibido?'))return;void this.ejecutar(async()=>{await this.datos.cobrarPedido(this.pedidoId,this.forma);this.pedidoId=0;},'Pago registrado.');}
+ cobrar(){if(this.ocupado())return;const id=this.pedidoId,forma=this.forma;this.confirmacionPendiente.set({texto:'¿Confirmas que el pago del pedido #'+id+' fue recibido?',accion:()=>{void this.ejecutar(async()=>{await this.datos.cobrarPedido(id,forma);this.pedidoId=0;},'Pago registrado.');}});}
  abrir(){if(this.monto===null)return;void this.ejecutar(async()=>{await this.datos.abrirCaja(this.monto!);this.monto=null;},'Turno abierto.');}
- cerrar(){const t=this.turno();if(!t||this.monto===null||!window.confirm('¿Cerrar el turno con el efectivo contado?'))return;void this.ejecutar(async()=>{await this.datos.cerrarCaja(t.id,this.monto!);this.monto=null;},'Turno cerrado.');}
+ cerrar(){const t=this.turno(),monto=this.monto;if(this.ocupado()||!t||monto===null)return;this.confirmacionPendiente.set({texto:'¿Cerrar el turno con el efectivo contado? Esta acción finaliza el turno.',accion:()=>{void this.ejecutar(async()=>{await this.datos.cerrarCaja(t.id,monto);this.monto=null;},'Turno cerrado.');}});}
 }

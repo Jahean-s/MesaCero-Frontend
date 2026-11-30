@@ -10,7 +10,8 @@ import { errorMensaje } from '../services/validation';
 <div class="admin-heading"><h1>{{titulo}}</h1><p>Información obtenida del servidor.</p></div>
 <button class="btn secondary compact" [disabled]="ocupado()" (click)="recargar()">Actualizar datos</button>
 @if(ocupado()){<p role="status">Consultando servidor...</p>}
-@if(error()){<app-alerta [mensaje]="error()" tipo="error" (cerrado)="error.set('')"/>}
+@if(confirmacionPendiente();as c){<app-alerta [mensaje]="c.texto" tipo="confirmar" (cerrado)="confirmacionPendiente.set(null)" (confirmado)="confirmarAccion()"/>}
+@else if(error()){<app-alerta [mensaje]="error()" tipo="error" (cerrado)="error.set('')"/>}
 @else if(mensaje()){<app-alerta [mensaje]="mensaje()" tipo="exito" (cerrado)="mensaje.set('')"/>}
 @if(page==='resumen'){
  @if(resumen();as r){<div class="admin-stats"><div class="glass stat-card"><span>VENTAS CONFIRMADAS · ACUMULADAS</span><strong>{{r.ventas_confirmadas|currency:'MXN'}}</strong></div><div class="glass stat-card"><span>PEDIDOS REGISTRADOS</span><strong>{{r.pedidos_registrados}}</strong></div><div class="glass stat-card"><span>MESAS LIBRES</span><strong>{{r.mesas_libres}} / {{r.mesas_totales}}</strong></div><div class="glass stat-card"><span>RESERVAS ACTIVAS</span><strong>{{r.reservas_activas}}</strong></div></div>}
@@ -30,6 +31,8 @@ import { errorMensaje } from '../services/validation';
 </div>`})
 export class AdminComponent{
  readonly page=inject(ActivatedRoute).snapshot.data['page'] as string;readonly datos=inject(RestauranteService);
+ readonly confirmacionPendiente=signal<{texto:string;accion:()=>void}|null>(null);
+ confirmarAccion(){const c=this.confirmacionPendiente();this.confirmacionPendiente.set(null);c?.accion();}
  readonly ocupado=signal(false);readonly error=signal('');readonly mensaje=signal('');
  readonly resumen=signal<Resumen|null>(null);readonly productos=signal<ProductoAdmin[]>([]);readonly reservas=signal<ReservaAdmin[]>([]);readonly ventas=signal<Venta[]>([]);readonly horas=signal<VentaHora[]>([]);
  get titulo(){return ({resumen:'Dashboard',mesas:'Mesas',productos:'Productos',reservas:'Reservaciones',ventas:'Ventas'} as Record<string,string>)[this.page];}
@@ -39,5 +42,5 @@ export class AdminComponent{
  async accion(mensaje:string,fn:()=>Promise<unknown>){if(this.ocupado())return;this.ocupado.set(true);this.error.set('');this.mensaje.set('');try{await fn();try{await this.cargar();this.mensaje.set(mensaje);}catch(e){this.error.set(mensaje+' No se pudo actualizar la consulta: '+errorMensaje(e));}}catch(e){this.error.set(errorMensaje(e));}finally{this.ocupado.set(false);}}
  guardarMesa(id:number,activa:boolean){void this.accion('Mesa actualizada',()=>this.datos.habilitarMesa(id,activa));}
  guardarProducto(p:ProductoAdmin){void this.accion('Producto actualizado',()=>this.datos.actualizarProducto(p.id,p.precio,p.disponible));}
- guardarReserva(id:number,estado:string){if(estado==='cancelada'&&!window.confirm('¿Cancelar esta reserva?'))return;void this.accion('Reserva actualizada',()=>this.datos.estadoReserva(id,estado));}
+ guardarReserva(id:number,estado:string){if(this.ocupado())return;const accion=()=>{void this.accion('Reserva actualizada',()=>this.datos.estadoReserva(id,estado));};if(estado==='cancelada')this.confirmacionPendiente.set({texto:'¿Cancelar la reserva #'+id+'?',accion});else accion();}
 }
