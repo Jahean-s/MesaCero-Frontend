@@ -12,11 +12,13 @@ export function validarRegistro(d: {nombre:string; correo?:string; telefono:stri
   const correo = (d.correo || '').trim().toLowerCase();
   if (nombre.length < 2 || nombre.length > 120 || !/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u.test(nombre))
     throw new Error('Escribe un nombre válido de 2 a 120 caracteres.');
-  if (correo.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(correo))
+  if (correo.length > 180 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(correo))
     throw new Error('Introduce un correo electrónico válido.');
-  if (d.password.length < 8 || d.password.length > 128 || new TextEncoder().encode(d.password).length > 190 || !/\p{L}/u.test(d.password) || !/\d/.test(d.password))
-    throw new Error('Usa una contraseña de 8 a 128 caracteres, con letras y números (máximo 190 bytes).');
+  validarPassword(d.password);
   return {nombre,correo,telefono:normalizarTelefono(d.telefono),password:d.password};
+}
+export function validarPassword(password:string){
+  if(password.length<8||password.length>128||new TextEncoder().encode(password).length>190||!/\p{L}/u.test(password)||!/\d/.test(password))throw new Error('Usa una contraseña de 8 a 128 caracteres, con letras y números (máximo 190 bytes).');
 }
 export function errorMensaje(err: unknown): string {
   if (err && typeof err === 'object' && 'status' in err) {
@@ -24,6 +26,8 @@ export function errorMensaje(err: unknown): string {
     if(e.status===0) return 'No hay comunicación con el servidor. Comprueba tu conexión e inténtalo de nuevo.';
     if(e.status===401) return 'Credenciales incorrectas, sesión expirada o acceso no autorizado.';
     if(e.status===403) return 'No tienes permiso para realizar esta operación.';
+    if(e.status===429) return 'Demasiados intentos. Espera antes de solicitar otro código.';
+    if(e.status===503 && typeof e.error?.error==='string' && /verificación/i.test(e.error.error)) return e.error.error;
     if(e.status>=500) return 'El servidor no pudo completar la operación. Intenta más tarde; si era un registro, verifica su estado antes de reenviarlo.';
     if(typeof e.error?.error==='string') return e.error.error;
     return 'No se pudo completar la operación (HTTP '+e.status+').';

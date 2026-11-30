@@ -11,7 +11,7 @@ import { errorMensaje } from '../services/validation';
 <button class="btn secondary compact" [disabled]="ocupado()" (click)="recargar()">Actualizar datos</button>
 @if(ocupado()){<p role="status">Consultando servidor...</p>}
 @if(error()){<app-alerta [mensaje]="error()" tipo="error" (cerrado)="error.set('')"/>}
-@if(mensaje()){<app-alerta [mensaje]="mensaje()" tipo="exito" (cerrado)="mensaje.set('')"/>}
+@else if(mensaje()){<app-alerta [mensaje]="mensaje()" tipo="exito" (cerrado)="mensaje.set('')"/>}
 @if(page==='resumen'){
  @if(resumen();as r){<div class="admin-stats"><div class="glass stat-card"><span>VENTAS CONFIRMADAS · ACUMULADAS</span><strong>{{r.ventas_confirmadas|currency:'MXN'}}</strong></div><div class="glass stat-card"><span>PEDIDOS REGISTRADOS</span><strong>{{r.pedidos_registrados}}</strong></div><div class="glass stat-card"><span>MESAS LIBRES</span><strong>{{r.mesas_libres}} / {{r.mesas_totales}}</strong></div><div class="glass stat-card"><span>RESERVAS ACTIVAS</span><strong>{{r.reservas_activas}}</strong></div></div>}
  <section class="glass admin-table"><h2>Pedidos</h2>@for(o of datos.cuentas();track o.pedido_id){<div class="admin-row"><strong>#{{o.pedido_id}}</strong><span>Mesa {{o.mesa_numero}}</span><span>{{o.total|currency:'MXN'}}</span><em>{{o.estado}}</em></div>}@empty{@if(!ocupado()&&!error()){<p>No hay pedidos registrados.</p>}}</section>
@@ -36,7 +36,7 @@ export class AdminComponent{
  constructor(){void this.recargar();}
  private async cargar(){if(this.page==='resumen'){this.resumen.set((await this.datos.reporte<Resumen>('vw_dashboard_resumen'))[0]??null);await this.datos.cargarComandas();}else if(this.page==='mesas'){await this.datos.cargarTodo();if(!this.datos.apiDisponible())throw new Error(this.datos.error());}else if(this.page==='productos'){this.productos.set(await this.datos.listaAdmin<ProductoAdmin>('productos'));}else if(this.page==='reservas'){this.reservas.set(await this.datos.reporte<ReservaAdmin>('vw_reservas_detalle'));}else{this.ventas.set((await this.datos.reporte<Venta>('vw_ventas_diarias')).sort((a,b)=>b.fecha.localeCompare(a.fecha)));this.horas.set((await this.datos.reporte<VentaHora>('vw_ventas_por_hora')).sort((a,b)=>b.fecha.localeCompare(a.fecha)||a.hora-b.hora));}}
  async recargar(){if(this.ocupado())return;this.ocupado.set(true);this.error.set('');this.mensaje.set('');try{await this.cargar();}catch(e){this.error.set(errorMensaje(e));}finally{this.ocupado.set(false);}}
- async accion(mensaje:string,fn:()=>Promise<unknown>){if(this.ocupado())return;this.ocupado.set(true);this.error.set('');this.mensaje.set('');try{await fn();this.mensaje.set(mensaje);await this.cargar();}catch(e){this.error.set(errorMensaje(e));}finally{this.ocupado.set(false);}}
+ async accion(mensaje:string,fn:()=>Promise<unknown>){if(this.ocupado())return;this.ocupado.set(true);this.error.set('');this.mensaje.set('');try{await fn();try{await this.cargar();this.mensaje.set(mensaje);}catch(e){this.error.set(mensaje+' No se pudo actualizar la consulta: '+errorMensaje(e));}}catch(e){this.error.set(errorMensaje(e));}finally{this.ocupado.set(false);}}
  guardarMesa(id:number,activa:boolean){void this.accion('Mesa actualizada',()=>this.datos.habilitarMesa(id,activa));}
  guardarProducto(p:ProductoAdmin){void this.accion('Producto actualizado',()=>this.datos.actualizarProducto(p.id,p.precio,p.disponible));}
  guardarReserva(id:number,estado:string){if(estado==='cancelada'&&!window.confirm('¿Cancelar esta reserva?'))return;void this.accion('Reserva actualizada',()=>this.datos.estadoReserva(id,estado));}

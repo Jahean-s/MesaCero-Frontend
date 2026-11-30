@@ -1,10 +1,11 @@
+import { AlertaComponent } from './components/alerta.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet, NavigationEnd } from '@angular/router';
 import { TemaService } from './services/tema.service';
 import { RestauranteService } from './services/restaurante.service';
 
 @Component({
-  selector:'app-root', standalone:true, imports:[RouterOutlet,RouterLink,RouterLinkActive],
+  selector:'app-root', standalone:true, imports:[RouterOutlet,RouterLink,RouterLinkActive,AlertaComponent],
   template:`<div class="app" [class.light]="tema.claro()" [class.admin-layout]="admin()" [class.staff-layout]="staff()">
     @if(admin()) {
       <aside class="admin-sidebar"><a class="admin-logo" routerLink="/admin/resumen">MESA <em>CERO</em><small>ADMIN CONSOLE</small></a><nav aria-label="Administración">
@@ -31,7 +32,7 @@ import { RestauranteService } from './services/restaurante.service';
       }
     </div>
     <span class="demo-label" role="status">{{datos.cargando()?'CONECTANDO…':datos.apiDisponible()?'API CONECTADA':'API NO DISPONIBLE'}}</span>
-    @if(datos.error()){<div class="connection-warning" role="alert">{{datos.error()}} <button class="btn secondary compact" (click)="datos.cargarTodo()" [disabled]="datos.cargando()">Reintentar consulta</button></div>}
+    @if(datos.error()){<div class="connection-warning" role="alert">{{datos.error()}} <button class="btn secondary compact" (click)="datos.cargarTodo()" [disabled]="datos.cargando()">Reintentar consulta</button></div><app-alerta [mensaje]="datos.error()" tipo="error" (cerrado)="datos.error.set('')"/>}@else if(datos.notificacion()){<app-alerta [mensaje]="datos.notificacion()" tipo="exito" (cerrado)="datos.notificacion.set('')"/>}
   </div>`
 })
 export class AppComponent {

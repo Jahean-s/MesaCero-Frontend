@@ -4,7 +4,7 @@ import { firstValueFrom, timeout } from 'rxjs';
 import { Comanda, EstadoMesa, Mesa, Producto, Reserva, ItemComanda, UsuarioSesion } from '../models/restaurant.models';
 import { CryptoService } from './crypto.service';
 import { API_BASE_URL as API } from '../config/api.config';
-import { errorMensaje, periodoReserva, ROL_PERSONAL, validarRegistro, normalizarTelefono } from './validation';
+import { errorMensaje, periodoReserva, ROL_PERSONAL, validarRegistro, normalizarTelefono, validarPassword } from './validation';
 
 interface AuthResponse {token:string;usuario:UsuarioSesion;}
 export interface Cuenta {pedido_id:number;mesa_id:number;mesa_numero:number;estado:string;total:number;saldo:number;pagado:number;creado_en:string;}
@@ -23,6 +23,9 @@ export class RestauranteService {
   readonly apiDisponible=signal(false);
   readonly cargando=signal(true);
   readonly error=signal('');
+  readonly notificacion=signal('');
+  readonly disponibilidad=signal<Mesa[]>([]);
+  readonly pedidosCliente=signal<Cuenta[]>([]);
   readonly token=signal<string|null>(this.leerStorage('mesacero_token'));
   readonly usuarioActual=signal<UsuarioSesion|null>(null);
   readonly mesas=signal<Mesa[]>([]);
@@ -51,7 +54,7 @@ export class RestauranteService {
     try{const [p,m]=await Promise.all([this.get<Producto[]>('/catalogo'),this.get<Mesa[]>('/estado-mesas')]);if(!Array.isArray(p)||!Array.isArray(m))throw new Error('Respuesta de catálogo o mesas inválida.');if(version!==this.catalogVersion)return;this.productos.set(p);this.mesas.set(m);this.apiDisponible.set(true);}
     catch(e){if(version===this.catalogVersion){this.apiDisponible.set(false);this.error.set(errorMensaje(e));}}finally{if(version===this.catalogVersion)this.cargando.set(false);}
   }
-  private guardarSesion(res:AuthResponse){if(this.usuarioActual()?.id!==res.usuario.id){this.carrito.set([]);this.mesaElegida.set(null);this.reservaPendiente.set({fecha:'',hora:'20:30',personas:2,zona:'Salón interior / Terraza',nombreContacto:'',telefonoContacto:''});}this.token.set(res.token);this.usuarioActual.set(res.usuario);sessionStorage.setItem('mesacero_token',res.token);sessionStorage.setItem('mesacero_usuario',JSON.stringify(res.usuario));this.reservas.set([]);this.comandas.set([]);this.cuentas.set([]);this.detalles.set([]);this.turnos.set([]);this.cortes.set([]);}
+  private guardarSesion(res:AuthResponse){if(this.usuarioActual()?.id!==res.usuario.id){this.carrito.set([]);this.mesaElegida.set(null);this.reservaPendiente.set({fecha:'',hora:'20:30',personas:2,zona:'Salón interior / Terraza',nombreContacto:'',telefonoContacto:''});}this.token.set(res.token);this.usuarioActual.set(res.usuario);sessionStorage.setItem('mesacero_token',res.token);sessionStorage.setItem('mesacero_usuario',JSON.stringify(res.usuario));this.reservas.set([]);this.pedidosCliente.set([]);this.disponibilidad.set([]);this.comandas.set([]);this.cuentas.set([]);this.detalles.set([]);this.turnos.set([]);this.cortes.set([]);}
   verificarSesion():Promise<UsuarioSesion|null>{
     if(this.sessionCheck)return this.sessionCheck;
     const token=this.token();if(!token)return Promise.resolve(null);
@@ -70,23 +73,23 @@ export class RestauranteService {
     const encryptedPassword=await this.crypto.encryptPassword(password);
     let res:AuthResponse;
     let normalizado=identificador;
-    if(!identificador.includes('@')){try{normalizado=normalizarTelefono(identificador);}catch{/* Permite datos históricos registrados antes de validar formato. */}}
+    if(!identificador.includes('@'))normalizado=normalizarTelefono(identificador);else if(identificador.length>180||!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(identificador))throw new Error('Introduce un correo electrónico válido.');
     try{res=await this.post<AuthResponse>('/auth/login',{identificador:normalizado,encryptedPassword});}
     catch(e){if(normalizado!==identificador&&(e as {status?:number})?.status===401)res=await this.post<AuthResponse>('/auth/login',{identificador,encryptedPassword});else throw e;}
     if(!res.token||!res.usuario)throw new Error('Respuesta de autenticación inválida.');
     if(personal&&!ROL_PERSONAL.includes(res.usuario.rol))throw new Error('Esta cuenta no pertenece al personal.');
     this.guardarSesion(res);return res.usuario;
   }
-  async enviarCodigo(canal:'email'|'sms',destino:string,proposito='registro'){const r=await this.post<{solicitud:string}>('/verificacion/enviar',{canal,destino,proposito});return r.solicitud;}
-  async verificarCodigo(solicitud:string,codigo:string){await this.post('/verificacion/comprobar',{solicitud,codigo});}
-  async recuperar(correo:string,solicitud:string,password:string){const encryptedPassword=await this.crypto.encryptPassword(password);await this.post('/verificacion/recuperar',{correo,solicitud,encryptedPassword});}
-  async registrar(datos:{nombre:string;correo?:string;telefono:string;password:string;emailSolicitud:string;smsSolicitud:string}){
+  async enviarCodigo(destino:string,proposito:'registro'|'recuperacion'='registro'){const r=await this.post<{solicitud:string}>('/verificacion/enviar',{canal:'sms',destino:normalizarTelefono(destino),proposito});if(!r.solicitud)throw new Error('No se recibió una solicitud válida.');return r.solicitud;}
+  async verificarCodigo(solicitud:string,codigo:string){if(!solicitud||!/^\d{6}$/.test(codigo))throw new Error('Introduce el código de seis dígitos recibido por SMS.');const r=await this.post<{verificado:boolean}>('/verificacion/comprobar',{solicitud,codigo});if(r.verificado!==true)throw new Error('No se pudo verificar el código.');}
+  async recuperar(telefono:string,solicitud:string,password:string){validarPassword(password);const encryptedPassword=await this.crypto.encryptPassword(password);await this.post('/verificacion/recuperar',{telefono:normalizarTelefono(telefono),solicitud,encryptedPassword});this.cerrarSesion();}
+  async registrar(datos:{nombre:string;correo?:string;telefono:string;password:string;smsSolicitud:string}){
     const d=validarRegistro(datos);const encryptedPassword=await this.crypto.encryptPassword(d.password);
-    const res=await this.post<AuthResponse>('/auth/register',{nombre:d.nombre,correo:d.correo,telefono:d.telefono,encryptedPassword,emailSolicitud:datos.emailSolicitud,smsSolicitud:datos.smsSolicitud});
+    const res=await this.post<AuthResponse>('/auth/register',{nombre:d.nombre,correo:d.correo,telefono:d.telefono,encryptedPassword,smsSolicitud:datos.smsSolicitud});
     if(!res.token||res.usuario?.rol!=='cliente')throw new Error('Respuesta de registro inválida.');
     this.guardarSesion(res);return res.usuario;
   }
-  cerrarSesion(){this.token.set(null);this.usuarioActual.set(null);this.carrito.set([]);this.reservas.set([]);this.comandas.set([]);this.cuentas.set([]);this.detalles.set([]);this.turnos.set([]);this.cortes.set([]);this.mesaElegida.set(null);this.reservaPendiente.set({fecha:'',hora:'20:30',personas:2,zona:'Salón interior / Terraza',nombreContacto:'',telefonoContacto:''});sessionStorage.removeItem('mesacero_token');sessionStorage.removeItem('mesacero_usuario');}
+  cerrarSesion(){this.token.set(null);this.usuarioActual.set(null);this.carrito.set([]);this.reservas.set([]);this.pedidosCliente.set([]);this.disponibilidad.set([]);this.comandas.set([]);this.cuentas.set([]);this.detalles.set([]);this.turnos.set([]);this.cortes.set([]);this.mesaElegida.set(null);this.reservaPendiente.set({fecha:'',hora:'20:30',personas:2,zona:'Salón interior / Terraza',nombreContacto:'',telefonoContacto:''});sessionStorage.removeItem('mesacero_token');sessionStorage.removeItem('mesacero_usuario');}
   cantidad(id:number){return this.carrito().find(i=>i.productoId===id)?.cantidad||0;}
   cambiarCantidad(id:number,delta:number){if(!this.productos().find(p=>p.id===id)?.disponible&&delta>0)return;this.carrito.update(items=>{const n=Math.min(99,Math.max(0,this.cantidad(id)+delta));return [...items.filter(i=>i.productoId!==id),...(n?[{productoId:id,cantidad:n}]:[])];});}
   private exigirRol(...roles:string[]){if(!this.token()||!roles.includes(this.usuarioActual()?.rol||''))throw new Error('No tienes permiso para realizar esta operación.');}
@@ -105,6 +108,8 @@ export class RestauranteService {
   async cerrarCaja(turnoId:number,monto:number){this.exigirRol('administrador','cajero');this.validarMonto(monto);if(!this.turnos().some(t=>t.id===turnoId&&t.cajero_id===this.usuarioActual()?.id&&t.estado==='abierto'))throw new Error('No hay turno propio abierto.');await this.put('/admin/turnos-caja/'+turnoId,{estado:'cerrado',cerrado_en:new Date().toISOString(),cierre_declarado:monto});await this.cargarCaja().catch(e=>{this.turnos.set([]);this.cuentas.set([]);this.error.set('Operación registrada; no fue posible actualizar la consulta. '+errorMensaje(e));});}
   private validarMonto(monto:number){if(!Number.isFinite(monto)||monto<0||monto>9999999999.99||Math.abs(monto*100-Math.round(monto*100))>0.00001)throw new Error('Importe inválido.');}
   async cobrarPedido(id:number,metodo:string){this.exigirRol('administrador','cajero');const c=this.cuentas().find(x=>x.pedido_id===id);if(!c||c.saldo<=0||c.estado==='cancelado'||!['efectivo','tarjeta','transferencia'].includes(metodo))throw new Error('Pedido o método inválido.');const turno=this.turnos().find(t=>t.cajero_id===this.usuarioActual()?.id&&t.estado==='abierto');if(metodo==='efectivo'&&!turno)throw new Error('Abre tu turno de caja antes de recibir efectivo.');await this.post('/admin/pagos',{pedidoId:id,monto:c.saldo,metodo,turnoCajaId:turno?.id??null},true);await this.cargarCaja().catch(e=>{this.turnos.set([]);this.cuentas.set([]);this.error.set('Operación registrada; no fue posible actualizar la consulta. '+errorMensaje(e));});}
-  mesasElegibles(){const d=this.reservaPendiente();const zona=d.zona.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return this.mesas().filter(m=>!m.fueraServicio&&m.capacidad>=d.personas&&(zona.includes('/')||m.zona?.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()===zona));}
+  async consultarDisponibilidad(){const d=this.reservaPendiente(),p=periodoReserva(d.fecha,d.hora);if(!Number.isInteger(d.personas)||d.personas<1||d.personas>12)throw new Error('Selecciona entre 1 y 12 personas.');this.disponibilidad.set([]);const m=await this.get<(Mesa&{fuera_servicio?:boolean})[]>('/disponibilidad?'+new URLSearchParams({inicio:p.inicio,fin:p.fin,personas:String(d.personas)}).toString());if(!Array.isArray(m))throw new Error('Respuesta de disponibilidad inválida.');this.disponibilidad.set(m.map(x=>({...x,fueraServicio:x.fuera_servicio??x.fueraServicio}))); }
+  async cargarHistorial(){this.exigirRol('cliente');const token=this.token();const [reservas,pedidos]=await Promise.all([this.get<(ReservaAdmin&{mesa_id:number;zona:string})[]>('/cliente/reservas',true),this.get<Cuenta[]>('/cliente/pedidos',true)]);if(this.token()!==token)return;this.reservas.set(reservas.map(r=>{const local=new Date(new Date(r.inicio).getTime()-6*3600000).toISOString();return{id:r.id,mesaId:r.mesa_id,fecha:local.slice(0,10),hora:local.slice(11,16),personas:r.personas,zona:r.zona,estado:r.estado};}));this.pedidosCliente.set(pedidos);}
+  mesasElegibles(){const d=this.reservaPendiente();const zona=d.zona.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return this.disponibilidad().filter(m=>!m.fueraServicio&&m.capacidad>=d.personas&&(zona.includes('/')||m.zona?.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()===zona));}
   async guardarReserva(){const d=this.reservaPendiente(),mesa=this.mesaElegida();if(!this.apiDisponible()||!mesa||!this.mesasElegibles().some(m=>m.id===mesa))throw new Error('Selecciona una mesa habilitada y con capacidad suficiente.');const periodo=periodoReserva(d.fecha,d.hora);const nombre=d.nombreContacto.trim();if(nombre.length<2||nombre.length>120||!/^\p{L}[\p{L}\p{M}\s.'’-]*$/u.test(nombre))throw new Error('Indica un nombre de contacto válido.');const telefono=normalizarTelefono(d.telefonoContacto);const r=await this.post<{id:number;estado:string}>('/reservas',{mesaId:mesa,personas:d.personas,nombreContacto:nombre,telefonoContacto:telefono,...periodo},!!this.token());if(!Number.isInteger(r.id)||r.id<=0)throw new Error('No se recibió un folio válido. Consulta al restaurante antes de reenviar.');const recibo={id:r.id,estado:r.estado,mesaId:mesa,fecha:d.fecha,hora:d.hora,personas:d.personas,zona:d.zona};this.reservas.update(v=>[recibo,...v]);this.mesaElegida.set(null);void this.cargarTodo();return recibo;}
 }

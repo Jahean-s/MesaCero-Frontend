@@ -8,7 +8,7 @@ import { destinoRol, errorMensaje } from '../services/validation';
 @Component({selector:'app-personal',standalone:true,imports:[AlertaComponent,CurrencyPipe,FormsModule,RouterLink],template:`
 @if(page==='acceso'){
  <div class="page-heading"><span class="eyebrow">ÁREA DEL PERSONAL</span><h1>Acceso al salón</h1><p>Accede con la cuenta autorizada por el administrador.</p></div>
- <form class="glass form-panel" (ngSubmit)="entrar()"><label for="usuario">CORREO O TELÉFONO</label><input id="usuario" name="usuario" [(ngModel)]="usuario" required autocomplete="username"><label for="pass">CONTRASEÑA</label><input id="pass" name="pass" [(ngModel)]="pass" type="password" required maxlength="128" autocomplete="current-password"><button class="btn primary" [disabled]="ocupado()">{{ocupado()?'Verificando...':'Iniciar sesión'}}</button><p class="form-note">Cifrado RSA-OAEP y conexión segura.</p></form>
+ <form class="glass form-panel" (ngSubmit)="entrar()"><label for="usuario">CORREO O TELÉFONO</label><input id="usuario" name="usuario" [(ngModel)]="usuario" required autocomplete="username"><label for="pass">CONTRASEÑA</label><input id="pass" name="pass" [(ngModel)]="pass" type="password" required maxlength="128" autocomplete="current-password"><button class="btn primary" [disabled]="ocupado()">{{ocupado()?'Verificando...':'Iniciar sesión'}}</button><p class="form-note">Cifrado RSA-OAEP y conexión segura.</p><a routerLink="/recuperar" class="recover-link">¿Olvidaste tu contraseña?</a></form>
 }@else{
  <button class="btn secondary compact" [disabled]="ocupado()" (click)="recargar()">Actualizar información</button>
  @if(ocupado()){<p role="status">Procesando...</p>}
@@ -50,11 +50,11 @@ export class PersonalComponent{
  usuario='';pass='';forma='efectivo';pedidoId=0;monto:number|null=null;
  constructor(){if(this.page!=='acceso')void this.recargar();}
  private async ejecutar(fn:()=>Promise<unknown>,msg=''){if(this.ocupado())return;this.ocupado.set(true);this.error.set('');this.mensaje.set('');try{await fn();this.mensaje.set(msg);}catch(e){this.error.set(errorMensaje(e));}finally{this.ocupado.set(false);}}
- async entrar(){await this.ejecutar(async()=>{const u=await this.datos.login(this.usuario,this.pass,true);this.pass='';await this.router.navigateByUrl(destinoRol(u.rol));});}
+ async entrar(){await this.ejecutar(async()=>{const u=await this.datos.login(this.usuario,this.pass,true);this.pass='';this.datos.notificacion.set('Sesión del personal iniciada correctamente.');await this.router.navigateByUrl(destinoRol(u.rol));});}
  async recargar(){await this.ejecutar(async()=>{if(['cobrar','cierre'].includes(this.page))await this.datos.cargarCaja();else if(this.page==='cocina')await this.datos.cargarComandas();else{await this.datos.cargarTodo();if(!this.datos.apiDisponible())throw new Error(this.datos.error());}});}
  seleccionarMesa(id:number){this.datos.mesaElegida.set(id);void this.router.navigateByUrl('/personal/pedido');}
  cantidad(id:number,d:number){this.cantidades.update(x=>({...x,[id]:Math.max(0,Math.min(99,(x[id]||0)+d))}));}
- async enviar(){await this.ejecutar(async()=>{const items=Object.entries(this.cantidades()).filter(([,n])=>n>0).map(([id,n])=>({productoId:+id,cantidad:n}));await this.datos.crearComanda(this.mesaId(),items);this.cantidades.set({});await this.router.navigateByUrl('/personal/cocina');});}
+ async enviar(){await this.ejecutar(async()=>{const items=Object.entries(this.cantidades()).filter(([,n])=>n>0).map(([id,n])=>({productoId:+id,cantidad:n}));const c=await this.datos.crearComanda(this.mesaId(),items);this.datos.notificacion.set('Comanda registrada. Folio '+c.id+'.');this.cantidades.set({});await this.router.navigateByUrl('/personal/cocina');});}
  detalles(id:number){return this.datos.detalles().filter(d=>d.pedido_id===id);}
  siguiente(e:string){return ({pendiente:'en_preparacion',en_preparacion:'listo',listo:'entregado',entregado:'completado'} as Record<string,string>)[e];}
  avanzar(id:number,e:string){void this.ejecutar(()=>this.datos.estadoPedido(id,e),'Estado registrado.');}
