@@ -1,6 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 const estados:Record<string,{label:string;titulo:string;mensaje:string;boton:string;ruta:string}>={
   '404':{label:'ERROR 404 · NAVEGACIÓN',titulo:'Esta página no está aquí',mensaje:'Parece que la dirección que buscas ya no existe. Puedes volver y seguir explorando MesaCero.',boton:'Volver al inicio',ruta:'/inicio'},
@@ -17,22 +16,15 @@ const estados:Record<string,{label:string;titulo:string;mensaje:string;boton:str
   'campos':{label:'FORMULARIO',titulo:'Faltan datos obligatorios',mensaje:'Comprueba los campos señalados y vuelve a intentarlo.',boton:'Volver al formulario',ruta:'/registro'}
 };
 
-@Component({selector:'app-sistema',standalone:true,imports:[FormsModule,RouterLink],template:`
+@Component({selector:'app-sistema',standalone:true,imports:[RouterLink],template:`
   @if(page==='error'){
     <div class="glass error-card"><span class="eyebrow">{{estado.label}}</span><h1>{{estado.titulo}}</h1><p>{{estado.mensaje}}</p><a class="btn primary" [routerLink]="estado.ruta">{{estado.boton}}</a></div>
   }@else{
-    <div class="page-heading"><span class="eyebrow">RECUPERAR ACCESO</span><h1>{{page==='recuperar'?'¿Olvidaste tu contraseña?':page==='identidad'?'Comprueba tu identidad':'Protege tu cuenta'}}</h1><p>{{page==='recuperar'?'Ingresa tu número para continuar.':page==='identidad'?'Ingresa el código de verificación.':'Crea una nueva contraseña segura.'}}</p></div>
-    <form class="glass form-panel recovery-card" (ngSubmit)="siguiente()"><label for="dato">{{page==='recuperar'?'TELÉFONO':page==='identidad'?'CÓDIGO DE VERIFICACIÓN':'NUEVA CONTRASEÑA'}}</label><input id="dato" [type]="page==='nueva-clave'?'password':'text'" name="dato" [(ngModel)]="dato" [placeholder]="page==='recuperar'?'+52 951 000 0000':page==='identidad'?'000000':'••••••••'" required><p class="form-note">{{page==='recuperar'?'Usaremos este número para verificar tu identidad.':'Flujo visual de demostración; no se envían códigos ni se modifica ninguna cuenta real.'}}</p><button type="submit" class="btn primary">{{page==='recuperar'?'Enviar código':page==='identidad'?'Verificar código':'Cambiar contraseña'}}</button>@if(aviso()){<p class="feedback" role="status">{{aviso()}}</p>}</form><a class="btn secondary bottom-action" routerLink="/acceso">Volver</a>
+    <div class="page-heading"><span class="eyebrow">RECUPERAR ACCESO</span><h1>Recuperar contraseña</h1><p>La recuperación automática todavía no está habilitada en el servidor.</p></div><div class="glass form-panel"><p>Solicita asistencia al administrador del restaurante. No se enviarán códigos ni se cambiará tu contraseña desde esta pantalla.</p><a class="btn primary" routerLink="/acceso">Volver al inicio de sesión</a></div>
   }
 `})
 export class SistemaComponent{
-  private ruta=inject(ActivatedRoute);private router=inject(Router);
+  private ruta=inject(ActivatedRoute);
   readonly page=this.ruta.snapshot.data['page'] as string;
   readonly estado=estados[this.ruta.snapshot.paramMap.get('tipo')??'404']??estados['404'];
-  readonly aviso=signal('');dato='';
-  siguiente():void{
-    if(this.page==='recuperar')this.router.navigateByUrl('/identidad');
-    else if(this.page==='identidad')this.router.navigateByUrl('/nueva-clave');
-    else this.aviso.set('Demostración: el cambio real de contraseña se habilitará con el backend.');
-  }
 }

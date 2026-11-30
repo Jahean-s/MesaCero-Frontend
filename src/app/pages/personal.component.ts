@@ -1,55 +1,63 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { CommonModule, CurrencyPipe } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { RestauranteService } from '../services/restaurante.service';
-
-@Component({selector:'app-personal',standalone:true,imports:[CommonModule,CurrencyPipe,FormsModule,RouterLink],template:`
-  @if(page==='acceso'){
-    <div class="page-heading"><span class="eyebrow">ÁREA DEL PERSONAL</span><h1>Acceso al salón</h1><p>Herramientas para atender cada mesa.</p></div><form class="glass form-panel" (ngSubmit)="entrar()"><label for="usuario">CORREO O TELÉFONO</label><input id="usuario" name="usuario" [(ngModel)]="usuario" required placeholder="personal@mesacero.mx"><label for="pass">CONTRASEÑA</label><input id="pass" name="pass" [(ngModel)]="pass" type="password" required placeholder="••••••••"><button class="btn primary">Iniciar sesión</button>@if(mensaje()){<p class="feedback" role="status">{{mensaje()}}</p>}<p class="form-note">La contraseña se cifra antes de enviarse al Servlet.</p></form>
-  }@else if(page==='mesas'){
-    <div class="page-heading"><span class="eyebrow">GESTIÓN DE SALÓN</span><h1>Mesas asignadas</h1><p>Vista rápida para agilizar la atención.</p></div><div class="staff-card-list">@for(m of datos.mesas().slice(0,4);track m.id){<button class="staff-table glass" (click)="seleccionarMesa(m.id)"><span class="table-number" [class.occupied]="m.estado==='ocupada'">{{m.numero.toString().padStart(2,'0')}}</span><span class="staff-table-info"><strong>Mesa M{{m.numero.toString().padStart(2,'0')}}</strong><small [class.gold-text]="m.estado==='ocupada'">{{m.estado==='ocupada'?'Orden activa':'Disponible'}}</small></span><b>→</b></button>}</div><a routerLink="/personal/pedido" class="btn primary bottom-action">Crear orden sin cuenta</a>
-  }@else if(page==='pedido'){
-    <div class="page-heading"><span class="eyebrow">NUEVA COMANDA</span><h1>Orden · Mesa {{mesaId().toString().padStart(2,'0')}}</h1><p>El servicio continúa incluso con clientes invitados.</p></div>
-    <div class="glass form-panel guest-card"><span class="eyebrow">CLIENTE DE MOSTRADOR</span><h3>Cliente genérico (sin cuenta)</h3><p>Mesero: turno actual</p></div>
-    <div class="staff-card-list order-cards">@for(p of datos.productos().slice(0,5);track p.id){<div class="glass staff-order-line"><div><h3>{{p.nombre}}</h3><strong>{{p.precio|currency:'MXN':'symbol':'1.0-0'}}</strong></div><div class="inline-qty"><button (click)="cantidad(p.id,-1)" [attr.aria-label]="'Quitar '+p.nombre">−</button><span>{{cantidades()[p.id]||0}}</span><button (click)="cantidad(p.id,1)" [attr.aria-label]="'Agregar '+p.nombre">+</button></div></div>}</div>
-    <button class="btn primary bottom-action" [disabled]="totalCantidad()===0" (click)="enviar()">Enviar comanda a cocina · {{total()|currency:'MXN'}}</button>@if(mensaje()){<p class="feedback" role="status">{{mensaje()}}</p>}
-  }@else if(page==='cocina'){
-    <div class="page-heading"><span class="eyebrow">PREPARACIÓN</span><h1>Comandas en cocina</h1><p>Órdenes que requieren atención.</p></div><div class="staff-card-list">@for(o of datos.comandas();track o.id){<div class="glass simple-record"><h3>Mesa {{o.mesaId.toString().padStart(2,'0')}}</h3><p>{{o.items.length}} productos · {{o.total|currency:'MXN'}}</p><span class="state-chip">{{o.estado}}</span></div>}@empty{<div class="glass empty-state"><h2>Sin comandas pendientes</h2><p>Las órdenes registradas aparecerán aquí.</p><a routerLink="/personal/pedido" class="btn secondary">Crear comanda</a></div>}</div>
-  }@else if(page==='cobrar'){
-    <div class="page-heading"><span class="eyebrow">CAJA</span><h1>Registrar cobro</h1><p>Resumen del importe de la mesa.</p></div><div class="glass form-panel"><label for="mesa-cobro">MESA</label><select id="mesa-cobro" [ngModel]="mesaId()" (ngModelChange)="mesaId.set(+$event)"><option *ngFor="let m of datos.mesas()" [value]="m.id">Mesa {{m.numero}}</option></select><div class="total-row"><span>Total de la mesa</span><strong>{{importeMesa()|currency:'MXN'}}</strong></div><label for="forma">FORMA DE PAGO</label><select id="forma" [(ngModel)]="forma"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select><button class="btn primary" [disabled]="importeMesa()===0" (click)="cobrar()">Registrar cobro de prueba</button>@if(mensaje()){<p class="feedback" role="status">{{mensaje()}}</p>}</div>
-  }@else if(page==='cierre'){
-    <div class="page-heading"><span class="eyebrow">FINAL DEL TURNO</span><h1>Cierre de servicio</h1><p>Resumen de la actividad de esta sesión.</p></div><div class="glass form-panel"><h2>{{datos.comandas().length}} órdenes registradas</h2><p>Venta simulada del turno: {{ventaTotal()|currency:'MXN'}}</p><p>Estos datos son temporales y no constituyen un cierre de caja real.</p><a class="btn primary" routerLink="/personal/mesas">Volver a las mesas</a></div>
-  }
+import { destinoRol, errorMensaje } from '../services/validation';
+@Component({selector:'app-personal',standalone:true,imports:[CurrencyPipe,FormsModule,RouterLink],template:`
+@if(page==='acceso'){
+ <div class="page-heading"><span class="eyebrow">ÁREA DEL PERSONAL</span><h1>Acceso al salón</h1><p>Accede con la cuenta autorizada por el administrador.</p></div>
+ <form class="glass form-panel" (ngSubmit)="entrar()"><label for="usuario">CORREO O TELÉFONO</label><input id="usuario" name="usuario" [(ngModel)]="usuario" required autocomplete="username"><label for="pass">CONTRASEÑA</label><input id="pass" name="pass" [(ngModel)]="pass" type="password" required maxlength="128" autocomplete="current-password"><button class="btn primary" [disabled]="ocupado()">{{ocupado()?'Verificando...':'Iniciar sesión'}}</button><p class="form-note">Cifrado RSA-OAEP y conexión segura.</p></form>
+}@else{
+ <button class="btn secondary compact" [disabled]="ocupado()" (click)="recargar()">Actualizar información</button>
+ @if(ocupado()){<p role="status">Procesando...</p>}
+ @if(page==='mesas'){
+ <div class="page-heading"><span class="eyebrow">GESTIÓN DE SALÓN</span><h1>Mesas</h1><p>Selecciona una mesa habilitada.</p></div>
+ <div class="staff-card-list">@for(m of datos.mesas();track m.id){<button class="staff-table glass" [disabled]="m.fueraServicio||ocupado()" (click)="seleccionarMesa(m.id)"><span class="table-number" [class.occupied]="m.estado==='ocupada'">{{m.numero}}</span><span class="staff-table-info"><strong>Mesa M{{m.numero}}</strong><small>{{m.fueraServicio?'Fuera de servicio':m.estado}} · {{m.capacidad}} personas</small></span><b>→</b></button>}@empty{<p>No hay mesas cargadas.</p>}</div>
+ }@else if(page==='pedido'){
+ <div class="page-heading"><span class="eyebrow">NUEVA COMANDA</span><h1>Registrar orden</h1><p>Selecciona productos disponibles y envía la comanda al servidor.</p></div>
+ <div class="glass form-panel"><label for="mesa-orden">Mesa</label><select id="mesa-orden" [ngModel]="mesaId()" (ngModelChange)="mesaId.set(+$event)"><option [ngValue]="0">Selecciona una mesa</option>@for(m of datos.mesas();track m.id){@if(!m.fueraServicio){<option [ngValue]="m.id">Mesa {{m.numero}} · {{m.capacidad}} personas</option>}}</select></div>
+ <div class="staff-card-list order-cards">@for(p of datos.productos();track p.id){@if(p.disponible){<div class="glass staff-order-line"><div><h3>{{p.nombre}}</h3><strong>{{p.precio|currency:'MXN'}}</strong></div><div class="inline-qty"><button [disabled]="ocupado()||!cantidades()[p.id]" (click)="cantidad(p.id,-1)">−</button><span>{{cantidades()[p.id]||0}}</span><button [disabled]="ocupado()||cantidades()[p.id]>=99" (click)="cantidad(p.id,1)">+</button></div></div>}}</div>
+ <button class="btn primary bottom-action" [disabled]="ocupado()||!mesaId()||!totalCantidad()||!datos.apiDisponible()" (click)="enviar()">Enviar comanda · {{total()|currency:'MXN'}}</button>
+ }@else if(page==='cocina'){
+ <div class="page-heading"><span class="eyebrow">PREPARACIÓN</span><h1>Comandas del restaurante</h1><p>Consulta órdenes reales y registra su avance.</p></div>
+ <div class="staff-card-list">@for(o of activas();track o.pedido_id){<div class="glass simple-record"><h3>Pedido #{{o.pedido_id}} · Mesa {{o.mesa_numero}}</h3>@for(d of detalles(o.pedido_id);track $index){<p>{{d.cantidad}} × {{d.producto_nombre}}</p>}<p>Total: {{o.total|currency:'MXN'}} · Saldo: {{o.saldo|currency:'MXN'}}</p><span class="state-chip">{{o.estado}}</span>@if(siguiente(o.estado);as next){<button class="btn secondary compact" [disabled]="ocupado()||(next==='completado'&&o.saldo>0)" (click)="avanzar(o.pedido_id,next)">Marcar {{next}}</button>}</div>}@empty{@if(!ocupado()&&!error()){<p>No hay comandas activas.</p>}}</div>
+ }@else if(page==='cobrar'){
+ <div class="page-heading"><span class="eyebrow">CAJA</span><h1>Registrar cobro</h1><p>Registra pagos recibidos en el restaurante. No realiza cargos bancarios.</p></div>
+ <div class="glass form-panel"><p>{{turno()?'Turno abierto #'+turno()!.id:'Sin turno abierto'}}</p><a routerLink="/personal/cierre" class="btn secondary">Gestionar turno</a><label for="pedido-cobro">Pedido con saldo pendiente</label><select id="pedido-cobro" [(ngModel)]="pedidoId"><option [ngValue]="0">Selecciona un pedido</option>@for(c of pendientes();track c.pedido_id){<option [ngValue]="c.pedido_id">#{{c.pedido_id}} · Mesa {{c.mesa_numero}} · {{c.saldo|currency:'MXN'}}</option>}</select><label for="forma">Método recibido</label><select id="forma" [(ngModel)]="forma"><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option></select><button class="btn primary" [disabled]="ocupado()||!pedidoId||(forma==='efectivo'&&!turno())" (click)="cobrar()">Registrar pago recibido</button></div>
+ }@else if(page==='cierre'){
+ <div class="page-heading"><span class="eyebrow">CAJA</span><h1>Turno de caja</h1><p>Apertura, efectivo esperado y cierre declarado.</p></div>
+ <div class="glass form-panel">@if(turno();as t){<h2>Turno #{{t.id}}</h2><p>Fondo inicial: {{t.apertura_efectivo|currency:'MXN'}}</p><p>Efectivo esperado: {{corte()?.efectivo_esperado|currency:'MXN'}}</p><label for="monto">Efectivo contado</label><input id="monto" type="number" min="0" step="0.01" [(ngModel)]="monto"><button class="btn primary" [disabled]="ocupado()||monto===null" (click)="cerrar()">Cerrar turno</button>}@else{<label for="apertura">Fondo inicial</label><input id="apertura" type="number" min="0" step="0.01" [(ngModel)]="monto"><button class="btn primary" [disabled]="ocupado()||monto===null" (click)="abrir()">Abrir turno</button>}</div>
+ <section class="glass admin-table"><h2>Mis cortes registrados</h2>@for(c of misCortes();track c.turno_id){<div class="simple-record"><strong>#{{c.turno_id}} · {{c.estado}}</strong><p>Esperado: {{c.efectivo_esperado|currency:'MXN'}} · Diferencia: {{c.diferencia===null?'Pendiente':(c.diferencia|currency:'MXN')}}</p></div>}@empty{<p>Sin cortes registrados.</p>}</section>
+ }
+}
+@if(error()){<p class="feedback" role="alert">{{error()}}</p>}
+@if(mensaje()){<p class="feedback" role="status">{{mensaje()}}</p>}
 `})
-export class PersonalComponent {
-  readonly page=inject(ActivatedRoute).snapshot.data['page'] as string;
-  readonly datos=inject(RestauranteService);private router=inject(Router);
-  readonly mesaId=signal(5);readonly cantidades=signal<Record<number,number>>({});readonly mensaje=signal('');
-  readonly totalCantidad=computed(()=>Object.values(this.cantidades()).reduce((a,b)=>a+b,0));
-  readonly total=computed(()=>this.datos.productos().reduce((a,p)=>a+p.precio*(this.cantidades()[p.id]||0),0));
-  readonly importeMesa=computed(()=>this.datos.comandas().filter(o=>o.mesaId===this.mesaId()).reduce((a,o)=>a+o.total,0));
-  readonly ventaTotal=computed(()=>this.datos.comandas().reduce((a,o)=>a+o.total,0));
-  usuario='';pass='';forma='Efectivo';
-  async entrar():Promise<void>{
-    this.mensaje.set('');
-    try {
-      const u = await this.datos.login(this.usuario, this.pass);
-      if (u.rol === 'cliente') {
-        this.mensaje.set('Esta cuenta tiene rol cliente; se requiere personal o administrador.');
-        return;
-      }
-      this.router.navigateByUrl('/personal/mesas');
-    } catch (err: any) {
-      if (err?.status === 401 || err?.status === 403) {
-        this.mensaje.set(err?.error?.error || 'Credenciales inválidas.');
-      } else {
-        this.router.navigateByUrl('/personal/mesas');
-      }
-    }
-  }
-  seleccionarMesa(id:number):void{this.mesaId.set(id);this.router.navigateByUrl('/personal/pedido');}
-  cantidad(id:number,d:number):void{this.cantidades.update(x=>({...x,[id]:Math.max(0,(x[id]||0)+d)}));}
-  enviar():void{const items=Object.entries(this.cantidades()).filter(([,n])=>n>0).map(([id,n])=>({productoId:+id,cantidad:n}));if(!items.length)return;this.datos.crearComanda(this.mesaId(),items);this.cantidades.set({});this.router.navigateByUrl('/personal/cocina');}
-  cobrar():void{this.mensaje.set('Cobro simulado. Se habilitará el registro real con el servidor.');}
+export class PersonalComponent{
+ readonly page=inject(ActivatedRoute).snapshot.data['page'] as string;
+ readonly datos=inject(RestauranteService);private router=inject(Router);
+ readonly mesaId=signal(this.datos.mesaElegida()??0);readonly cantidades=signal<Record<number,number>>({});
+ readonly ocupado=signal(false);readonly error=signal('');readonly mensaje=signal('');
+ readonly totalCantidad=computed(()=>Object.values(this.cantidades()).reduce((a,b)=>a+b,0));
+ readonly total=computed(()=>this.datos.productos().reduce((a,p)=>a+p.precio*(this.cantidades()[p.id]||0),0));
+ readonly activas=computed(()=>this.datos.cuentas().filter(o=>!['completado','cancelado'].includes(o.estado)));
+ readonly pendientes=computed(()=>this.datos.cuentas().filter(o=>o.saldo>0&&o.estado!=='cancelado'));
+ readonly turno=computed(()=>this.datos.turnos().find(t=>t.cajero_id===this.datos.usuarioActual()?.id&&t.estado==='abierto'));
+ readonly misCortes=computed(()=>this.datos.cortes().filter(c=>c.cajero_id===this.datos.usuarioActual()?.id));
+ readonly corte=computed(()=>this.misCortes().find(c=>c.turno_id===this.turno()?.id));
+ usuario='';pass='';forma='efectivo';pedidoId=0;monto:number|null=null;
+ constructor(){if(this.page!=='acceso')void this.recargar();}
+ private async ejecutar(fn:()=>Promise<unknown>,msg=''){if(this.ocupado())return;this.ocupado.set(true);this.error.set('');this.mensaje.set('');try{await fn();this.mensaje.set(msg);}catch(e){this.error.set(errorMensaje(e));}finally{this.ocupado.set(false);}}
+ async entrar(){await this.ejecutar(async()=>{const u=await this.datos.login(this.usuario,this.pass,true);this.pass='';await this.router.navigateByUrl(destinoRol(u.rol));});}
+ async recargar(){await this.ejecutar(async()=>{if(['cobrar','cierre'].includes(this.page))await this.datos.cargarCaja();else if(this.page==='cocina')await this.datos.cargarComandas();else{await this.datos.cargarTodo();if(!this.datos.apiDisponible())throw new Error(this.datos.error());}});}
+ seleccionarMesa(id:number){this.datos.mesaElegida.set(id);void this.router.navigateByUrl('/personal/pedido');}
+ cantidad(id:number,d:number){this.cantidades.update(x=>({...x,[id]:Math.max(0,Math.min(99,(x[id]||0)+d))}));}
+ async enviar(){await this.ejecutar(async()=>{const items=Object.entries(this.cantidades()).filter(([,n])=>n>0).map(([id,n])=>({productoId:+id,cantidad:n}));await this.datos.crearComanda(this.mesaId(),items);this.cantidades.set({});await this.router.navigateByUrl('/personal/cocina');});}
+ detalles(id:number){return this.datos.detalles().filter(d=>d.pedido_id===id);}
+ siguiente(e:string){return ({pendiente:'en_preparacion',en_preparacion:'listo',listo:'entregado',entregado:'completado'} as Record<string,string>)[e];}
+ avanzar(id:number,e:string){void this.ejecutar(()=>this.datos.estadoPedido(id,e),'Estado registrado.');}
+ cobrar(){if(!window.confirm('¿Confirmas que el pago fue recibido?'))return;void this.ejecutar(async()=>{await this.datos.cobrarPedido(this.pedidoId,this.forma);this.pedidoId=0;},'Pago registrado.');}
+ abrir(){if(this.monto===null)return;void this.ejecutar(async()=>{await this.datos.abrirCaja(this.monto!);this.monto=null;},'Turno abierto.');}
+ cerrar(){const t=this.turno();if(!t||this.monto===null||!window.confirm('¿Cerrar el turno con el efectivo contado?'))return;void this.ejecutar(async()=>{await this.datos.cerrarCaja(t.id,this.monto!);this.monto=null;},'Turno cerrado.');}
 }

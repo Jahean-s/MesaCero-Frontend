@@ -6,3 +6,13 @@
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
 .recover-link{font-size:11px;color:var(--gold);text-align:right;margin:-5px 0 4px}.error-card{width:calc(100% - 48px);max-width:590px;min-height:425px;margin:120px auto 0;text-align:center;padding:35px 22px;display:flex;flex-direction:column;align-items:center}.error-card h1{font-size:clamp(34px,5vw,44px);max-width:400px;margin:10px auto 25px}.error-card p{max-width:400px;margin-bottom:auto}.error-card .btn{width:100%;margin-top:40px}.recovery-card{min-height:355px;align-content:start;margin-top:7px}.recovery-card .form-note{margin:8px auto 50px}.recovery-card .btn{margin-top:auto}
 .desktop-client-nav{display:none}@media(min-width:800px){.desktop-client-nav{display:flex;gap:12px;justify-content:center;max-width:720px;margin:8px auto 32px;padding:8px;background:var(--surface-raised);border:1px solid var(--outline);border-radius:44px}.desktop-client-nav a{display:flex;align-items:center;gap:9px;justify-content:center;flex:1;padding:12px;border-radius:28px;font-size:12px}.desktop-client-nav a.active{background:var(--gold);color:#09090e;font-weight:600}.desktop-client-nav img{width:18px;height:18px;opacity:.7}.client-nav{display:none}.app-stage{padding-bottom:42px}}
+
+/* Integration status and accessible form feedback */
+.connection-warning{position:fixed;z-index:50;bottom:5.5rem;left:1rem;right:1rem;max-width:44rem;margin:auto;padding:.8rem 1rem;background:#651f30;color:#fff;border-radius:12px;box-shadow:0 6px 25px #0005;font-size:.9rem}
+button:disabled{cursor:not-allowed;opacity:.55}
+:focus-visible{outline:2px solid #c6a561;outline-offset:3px}
+.admin-row input[type=number]{min-width:0;width:100%;max-width:9rem}
+.staff-nav a{font-size:.75rem}
+@media(max-width:680px){.admin-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}.admin-row .btn{white-space:normal}.connection-warning{bottom:6rem}}
+.connection-status{font-size:.68rem;letter-spacing:.05em;color:var(--text);padding:5px 8px;border-radius:12px;border:1px solid #77a982;white-space:nowrap}
+.connection-status.offline{border-color:#b76c69}

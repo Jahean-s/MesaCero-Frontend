@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import { API_BASE_URL } from '../config/api.config';
 
 interface PublicKeyResponse {
@@ -16,11 +16,11 @@ interface PublicKeyResponse {
 @Injectable({ providedIn: 'root' })
 export class CryptoService {
   private readonly http = inject(HttpClient);
-  private cachedKey: CryptoKey | null = null;
 
-  async encryptPassword(plainPassword: string): Promise<string | null> {
+
+  async encryptPassword(plainPassword: string): Promise<string> {
     if (typeof window === 'undefined' || !window.crypto?.subtle) {
-      return null;
+      throw new Error('No se pudo cifrar la contraseña. Usa HTTPS y vuelve a intentarlo.');
     }
     try {
       const key = await this.getPublicKey();
@@ -28,23 +28,21 @@ export class CryptoService {
       const encrypted = await window.crypto.subtle.encrypt({ name: 'RSA-OAEP' }, key, encoded);
       return this.arrayBufferToBase64(encrypted);
     } catch {
-      this.cachedKey = null;
-      return null;
+      throw new Error('No se pudo cifrar la contraseña. Usa HTTPS y vuelve a intentarlo.');
     }
   }
 
   private async getPublicKey(): Promise<CryptoKey> {
-    if (this.cachedKey) return this.cachedKey;
-    const res = await firstValueFrom(this.http.get<PublicKeyResponse>(`${API_BASE_URL}/auth/public-key`));
+    const res = await firstValueFrom(this.http.get<PublicKeyResponse>(`${API_BASE_URL}/auth/public-key`).pipe(timeout(30000)));
+    if (res.algorithm !== 'RSA-OAEP' || res.hash !== 'SHA-256' || !res.publicKey) throw new Error('Llave pública inválida');
     const binary = this.base64ToArrayBuffer(res.publicKey);
-    this.cachedKey = await window.crypto.subtle.importKey(
+    return await window.crypto.subtle.importKey(
       'spki',
       binary,
       { name: 'RSA-OAEP', hash: 'SHA-256' },
       false,
       ['encrypt']
     );
-    return this.cachedKey;
   }
 
   private base64ToArrayBuffer(base64: string): ArrayBuffer {
