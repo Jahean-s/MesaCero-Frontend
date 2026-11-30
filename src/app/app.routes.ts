@@ -20,5 +20,5 @@ export const routes:Routes=[
   {path:'admin/reservas',...admin('reservas')},{path:'admin/ventas',...admin('ventas')},
   {path:'recuperar',component:SistemaComponent,data:{page:'recuperar'}},{path:'identidad',component:SistemaComponent,data:{page:'identidad'}},
   {path:'nueva-clave',component:SistemaComponent,data:{page:'nueva-clave'}},{path:'error/:tipo',component:SistemaComponent,data:{page:'error'}},
-  {path:'**',redirectTo:'bienvenida'}
+  {path:'**',redirectTo:'error/404'}
 ];

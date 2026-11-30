@@ -1,106 +1,51 @@
 # MesaCero - Frontend
 
-Sistema web de gestión de restaurantes orientado a la cocina
-oaxaqueña, desarrollado como proyecto académico colaborativo.
-
-Este repositorio contiene exclusivamente la interfaz gráfica
-del sistema MesaCero y su comunicación con la API REST.
+Interfaz web en Angular 19 (componentes standalone) del sistema **Mesa Cero**, conectada directamente con la API REST desplegada en **Render** y preparada para despliegue continuo en **Cloudflare Pages**.
 
 ## Tecnologías utilizadas
 
-- Angular 19
-- TypeScript
-- HTML5
-- CSS3
-- Node.js
-- NPM
+- Angular 19 (`standalone: true`, `@if`, `@for`, `@empty`, `AsyncPipe`)
+- TypeScript 5.5
+- RxJS 7.8 (`HttpClient` + `withInterceptors`)
+- Web Crypto API (`RSA-OAEP` SHA-256)
 
-## Requisitos
+## Backend conectado en Render
 
-- Node.js 22
-- NPM
-- Git
-- Visual Studio Code (recomendado)
-- Backend de MesaCero en ejecución
+Todos los servicios en `src/app/services/*.service.ts` apuntan de forma estática a la API REST desplegada en Render:
 
-## Instalación
+- **URL Base API:** `https://mesa-cero-api.onrender.com/mesacero-api/api`
+- **Healthcheck:** `https://mesa-cero-api.onrender.com/mesacero-api/api/health`
 
-Clonar el repositorio:
-
-```bash
-git clone https://github.com/Jahean-s/MesaCero-Frontend.git
-cd MesaCero-Frontend
-```
-
-Instalar las dependencias:
+## Instalación y ejecución local
 
 ```bash
 npm ci
-```
-
-## Ejecución
-
-Iniciar el servidor de desarrollo:
-
-```bash
 npm start
 ```
 
-Abrir en el navegador:
+Abrir en el navegador: `http://localhost:4200`
 
-http://localhost:4200
-
-## Compilación
-
-Para generar los archivos de distribución:
+## Compilación de producción
 
 ```bash
 npm run build
 ```
 
-## Conexión con el backend
+Directorio generado:
 
-El frontend utiliza un proxy configurado en el archivo
-`proxy.conf.json` para comunicarse con la API REST.
+```text
+dist/mesa-cero-frontend/browser
+```
 
-- Frontend: http://localhost:4200
-- Backend: http://localhost:8080
-- Contexto de la API: /mesacero-api/api
+Incluye automáticamente el archivo `_redirects` (`/* /index.html 200`) desde `public/_redirects` para soportar todas las rutas SPA en Cloudflare Pages.
 
-Repositorio del backend:
+## Despliegue en Cloudflare Pages (desde GitHub)
 
-https://github.com/Jahean-s/MesaCero-Backend
-
-## Estructura del proyecto
-
-- `src/`: código fuente de Angular.
-- `public/assets/`: imágenes y recursos gráficos.
-- `angular.json`: configuración de Angular.
-- `package.json`: dependencias y comandos.
-- `proxy.conf.json`: comunicación con el backend.
-- `.gitignore`: exclusión de archivos locales y temporales.
-
-## Ramas de desarrollo
-
-- `main`: rama principal del proyecto.
-- `feature/seguridad-roles`: desarrollo de autenticación,
-  sesiones y permisos por roles.
-
-## Seguridad
-
-No almacenar contraseñas, claves privadas ni credenciales
-del servidor dentro del código del frontend.
-
-## Trabajo colaborativo
-
-Cada integrante deberá trabajar en su propia rama y utilizar
-Pull Requests para integrar sus cambios a la rama principal.
-
-## Estado del proyecto
-
-El frontend y el backend se encuentran separados en repositorios
-independientes. Se ha comprobado la comunicación con la API
-y la consulta de productos y estados de mesas desde PostgreSQL.
-
-Las funcionalidades de autenticación y permisos por roles
-se encuentran pendientes de validación integral.
+1. En **Cloudflare Dashboard** → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
+2. Selecciona el repositorio `Jahean-s/MesaCero-Frontend` (rama `main`).
+3. Configura los parámetros de compilación:
+   - **Framework preset:** `Angular` (o `None`)
+   - **Build command:** `npm run build`
+   - **Build output directory:** `dist/mesa-cero-frontend/browser`
+   - **Environment variables (Build):** `NODE_VERSION = 22`
+4. Una vez generado tu dominio `https://<proyecto>.pages.dev`, agrégalo en la variable de entorno **`CORS_ORIGINS`** del servicio backend en **Render** (separado por comas junto a `http://localhost:4200`).
