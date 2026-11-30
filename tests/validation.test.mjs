@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarTelefono, validarRegistro, periodoReserva, destinoRol, errorMensaje } from '../src/app/services/validation.ts';
+import { normalizarTelefono, validarRegistro, periodoReserva, destinoRol, errorMensaje, validarPassword } from '../src/app/services/validation.ts';
 test('Teléfono: formato nacional, +52, guiones; rechaza letras y números incompletos',()=>{
  assert.equal(normalizarTelefono('+52 951-123-4567'),'9511234567');
  assert.equal(normalizarTelefono('9511234567'),'9511234567');
@@ -21,4 +21,15 @@ test('Roles tienen rutas diferentes; errores no se transforman en éxito',()=>{
  assert.equal(destinoRol('cliente'),'/perfil');assert.equal(destinoRol('mesero'),'/personal/mesas');assert.equal(destinoRol('cajero'),'/personal/cobrar');assert.equal(destinoRol('administrador'),'/admin/resumen');
  assert.match(errorMensaje({status:403}),/permiso/);
  assert.equal(errorMensaje({status:409,error:{error:'Mesa ocupada'}}),'Mesa ocupada');
+});
+
+test('Registro por SMS: el correo es opcional, pero si se captura debe ser válido',()=>{
+ assert.equal(validarRegistro({...d,correo:''}).correo,'');
+ assert.throws(()=>validarRegistro({...d,correo:'no-es-correo'}));
+ assert.throws(()=>validarRegistro({...d,correo:'a'.repeat(181)+'@example.com'}));
+});
+test('Recuperación: misma política de contraseña que el registro y mensajes de límite',()=>{
+ assert.doesNotThrow(()=>validarPassword('NuevaClave2026'));
+ for(const p of ['abcdef12'.slice(0,7),'abcdefgh','12345678','a1'+'😃'.repeat(50)])assert.throws(()=>validarPassword(p));
+ assert.match(errorMensaje({status:429}),/intentos/);
 });

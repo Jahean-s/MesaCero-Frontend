@@ -12,7 +12,7 @@ export function validarRegistro(d: {nombre:string; correo?:string; telefono:stri
   const correo = (d.correo || '').trim().toLowerCase();
   if (nombre.length < 2 || nombre.length > 120 || !/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]*$/u.test(nombre))
     throw new Error('Escribe un nombre válido de 2 a 120 caracteres.');
-  if (correo.length > 180 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(correo))
+  if (correo && (correo.length > 180 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(correo)))
     throw new Error('Introduce un correo electrónico válido.');
   validarPassword(d.password);
   return {nombre,correo,telefono:normalizarTelefono(d.telefono),password:d.password};
