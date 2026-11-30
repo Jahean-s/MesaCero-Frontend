@@ -1,10 +1,11 @@
+import { AlertaComponent } from '../components/alerta.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { RestauranteService } from '../services/restaurante.service';
 import { destinoRol, errorMensaje } from '../services/validation';
-@Component({selector:'app-personal',standalone:true,imports:[CurrencyPipe,FormsModule,RouterLink],template:`
+@Component({selector:'app-personal',standalone:true,imports:[AlertaComponent,CurrencyPipe,FormsModule,RouterLink],template:`
 @if(page==='acceso'){
  <div class="page-heading"><span class="eyebrow">ÁREA DEL PERSONAL</span><h1>Acceso al salón</h1><p>Accede con la cuenta autorizada por el administrador.</p></div>
  <form class="glass form-panel" (ngSubmit)="entrar()"><label for="usuario">CORREO O TELÉFONO</label><input id="usuario" name="usuario" [(ngModel)]="usuario" required autocomplete="username"><label for="pass">CONTRASEÑA</label><input id="pass" name="pass" [(ngModel)]="pass" type="password" required maxlength="128" autocomplete="current-password"><button class="btn primary" [disabled]="ocupado()">{{ocupado()?'Verificando...':'Iniciar sesión'}}</button><p class="form-note">Cifrado RSA-OAEP y conexión segura.</p></form>
@@ -31,8 +32,8 @@ import { destinoRol, errorMensaje } from '../services/validation';
  <section class="glass admin-table"><h2>Mis cortes registrados</h2>@for(c of misCortes();track c.turno_id){<div class="simple-record"><strong>#{{c.turno_id}} · {{c.estado}}</strong><p>Esperado: {{c.efectivo_esperado|currency:'MXN'}} · Diferencia: {{c.diferencia===null?'Pendiente':(c.diferencia|currency:'MXN')}}</p></div>}@empty{<p>Sin cortes registrados.</p>}</section>
  }
 }
-@if(error()){<p class="feedback" role="alert">{{error()}}</p>}
-@if(mensaje()){<p class="feedback" role="status">{{mensaje()}}</p>}
+@if(error()){<app-alerta [mensaje]="error()" tipo="error" (cerrado)="error.set('')"/>}
+@if(mensaje()){<app-alerta [mensaje]="mensaje()" tipo="exito" (cerrado)="mensaje.set('')"/>}
 `})
 export class PersonalComponent{
  readonly page=inject(ActivatedRoute).snapshot.data['page'] as string;

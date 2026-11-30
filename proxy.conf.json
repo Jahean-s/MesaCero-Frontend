@@ -1,6 +1,6 @@
 {
   "/api": {
-    "target": "https://mesa-cero-api.onrender.com",
+    "target": "https://mesa-cero-api-v2.onrender.com",
     "secure": true,
     "changeOrigin": true,
     "pathRewrite": {

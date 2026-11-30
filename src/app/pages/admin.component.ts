@@ -1,16 +1,17 @@
+import { AlertaComponent } from '../components/alerta.component';
 import { Component, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { RestauranteService, ProductoAdmin, ReservaAdmin, Resumen, Venta, VentaHora } from '../services/restaurante.service';
 import { errorMensaje } from '../services/validation';
-@Component({selector:'app-admin',standalone:true,imports:[CurrencyPipe,DatePipe,FormsModule],template:`
+@Component({selector:'app-admin',standalone:true,imports:[AlertaComponent,CurrencyPipe,DatePipe,FormsModule],template:`
 <div class="admin-page"><div class="admin-eyebrow">MESA CERO / DIRECCIÓN <span>OAXACA</span></div>
 <div class="admin-heading"><h1>{{titulo}}</h1><p>Información obtenida del servidor.</p></div>
 <button class="btn secondary compact" [disabled]="ocupado()" (click)="recargar()">Actualizar datos</button>
 @if(ocupado()){<p role="status">Consultando servidor...</p>}
-@if(error()){<p class="feedback" role="alert">{{error()}}</p>}
-@if(mensaje()){<p class="feedback" role="status">{{mensaje()}}</p>}
+@if(error()){<app-alerta [mensaje]="error()" tipo="error" (cerrado)="error.set('')"/>}
+@if(mensaje()){<app-alerta [mensaje]="mensaje()" tipo="exito" (cerrado)="mensaje.set('')"/>}
 @if(page==='resumen'){
  @if(resumen();as r){<div class="admin-stats"><div class="glass stat-card"><span>VENTAS CONFIRMADAS · ACUMULADAS</span><strong>{{r.ventas_confirmadas|currency:'MXN'}}</strong></div><div class="glass stat-card"><span>PEDIDOS REGISTRADOS</span><strong>{{r.pedidos_registrados}}</strong></div><div class="glass stat-card"><span>MESAS LIBRES</span><strong>{{r.mesas_libres}} / {{r.mesas_totales}}</strong></div><div class="glass stat-card"><span>RESERVAS ACTIVAS</span><strong>{{r.reservas_activas}}</strong></div></div>}
  <section class="glass admin-table"><h2>Pedidos</h2>@for(o of datos.cuentas();track o.pedido_id){<div class="admin-row"><strong>#{{o.pedido_id}}</strong><span>Mesa {{o.mesa_numero}}</span><span>{{o.total|currency:'MXN'}}</span><em>{{o.estado}}</em></div>}@empty{@if(!ocupado()&&!error()){<p>No hay pedidos registrados.</p>}}</section>
